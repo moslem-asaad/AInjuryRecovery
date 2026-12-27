@@ -1,0 +1,18 @@
+firebase sdk.txt
+google-services.json
+GoogleService-Info.plist
+.env*
+*.pem
+*.key
+*.jks
+*.p12
+key.properties
+*service*account*.json
+*credentials*.json
+*.mp4
+*.mov
+*.webm
+.worktrees/
+node_modules/
+.firebase/
+*.log
