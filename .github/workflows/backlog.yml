@@ -1,0 +1,38 @@
+name: Import reviewed acceptance criteria
+on:
+  push:
+    branches: [chore/AR-01-issues]
+permissions:
+  contents: read
+  issues: write
+concurrency: backlog-bootstrap
+jobs:
+  import:
+    if: github.repository == 'moslem-asaad/AInjuryRecovery' && github.event.repository.private == false && github.actor == 'moslem-asaad'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Fetch public revision
+        run: |
+          git init --object-format=sha256
+          git fetch --depth=1 "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+      - name: Add missing milestones and issues only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          from tooling.github_backlog import gh, parse, Path, json, re
+          import os
+          base='repos/'+os.environ['GITHUB_REPOSITORY']
+          def records(kind):
+              return json.loads(gh('api',base+'/'+kind+'?state=all&per_page=100'))
+          milestones={m['title']:m['number'] for m in records('milestones')}
+          known={k for i in records('issues') for k in re.findall(r'<!-- recovery:(AR-\d+) -->',i.get('body') or '')}
+          for key,(group,title,lines) in parse(Path('docs/backlog.md').read_text(encoding='utf-8-sig')).items():
+              if key in known: continue
+              if group not in milestones:
+                  milestones[group]=json.loads(gh('api',base+'/milestones',payload={'title':group}))['number']
+              issue=json.loads(gh('api',base+'/issues',payload={'title':f'[{key}] {title}','milestone':milestones[group],'body':f'<!-- recovery:{key} -->\n'+'\n'.join(lines).strip()}))
+              print(issue['html_url'])
+          PY
